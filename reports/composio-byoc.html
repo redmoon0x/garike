@@ -93,6 +93,16 @@ a:hover{border-bottom-color:var(--accent)}
   color:var(--ink-3);font-family:var(--mono)}
 .qs li:last-child{border-bottom:none}
 
+table.modes{width:100%;border-collapse:collapse;margin:0 0 22px;font-size:15px}
+table.modes th{text-align:left;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);
+  font-weight:700;padding:0 12px 8px 0;border-bottom:2px solid var(--ink)}
+table.modes td{padding:12px 12px 12px 0;border-bottom:1px solid var(--rule);vertical-align:top;line-height:1.5}
+table.modes td:first-child{white-space:nowrap}
+table.modes code{font-family:var(--mono);font-size:13.5px;background:var(--bg-alt);padding:2px 6px;border-radius:3px}
+table.modes .note{display:block;font-size:12.5px;color:var(--ink-3);margin-top:4px;white-space:normal}
+table.modes tr.good td:first-child code{background:var(--ok-soft);color:var(--ok)}
+table.modes tr.bad td:first-child code{background:var(--bad-soft);color:var(--bad)}
+
 .links{list-style:none;padding:0;margin:0 0 30px;border-top:1px solid var(--rule)}
 .links li{padding:14px 0;border-bottom:1px solid var(--rule);margin:0}
 .links a{font-weight:600;border-bottom:none;display:block;margin-bottom:3px}
@@ -103,6 +113,8 @@ a:hover{border-bottom-color:var(--accent)}
 footer{border-top:1px solid var(--rule);padding:26px 0 70px;font-size:13.5px;color:var(--ink-3)}
 
 @media (max-width:640px){
+  table.modes{font-size:14px}
+  table.modes td:first-child{white-space:normal}
   .cmp{grid-template-columns:1fr}
   .row{grid-template-columns:1fr;gap:8px}
   .tag{justify-self:start}
@@ -200,10 +212,49 @@ footer{border-top:1px solid var(--rule);padding:26px 0 70px;font-size:13.5px;col
 
 <p>This is the part that matters most for us. Our product is built on a specific way of using Composio, and several of those choices do not survive the move as they stand.</p>
 
-<h3>1. The strictest security setting breaks our product</h3>
-<p>Composio offers three ways to connect our app to their deployment. The loosest one works fine. The two stricter ones, which are the ones a security team would naturally ask for, turn off the two features our whole agent runs on.</p>
-<p>Their documentation says it plainly: in those modes, sessions and the MCP connection are not available. Our agent creates a session per user and talks to it over MCP. If security insists on the strictest network setting, our agent has no path to Composio at all.</p>
-<p>So before anything else, we need to know whether the loosest setting is acceptable to whoever signs off on security. If it is not, this conversation ends there.</p>
+<h3>1. The setting that sounds strictest is the one that breaks our product</h3>
+<p>Composio lets us choose how our app reaches their deployment. There are four settings, and the names are one word apart while meaning opposite things for us.</p>
+
+<table class="modes">
+  <thead>
+    <tr><th>Setting</th><th>How our app connects</th><th>What it can reach</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>disabled</code><br><span class="note">the default</span></td>
+      <td>No endpoint at all</td>
+      <td>Nothing</td>
+    </tr>
+    <tr class="good">
+      <td><code>privatelink-api</code><br><span class="note">the one we need</span></td>
+      <td>Private network link, one private hostname</td>
+      <td>Every route, including sessions, MCP, and administration</td>
+    </tr>
+    <tr class="bad">
+      <td><code>privatelink</code><br><span class="note">restricted</span></td>
+      <td>Private network link</td>
+      <td>Connected accounts, tool execution, toolkit listings</td>
+    </tr>
+    <tr class="bad">
+      <td><code>private-alb</code><br><span class="note">restricted</span></td>
+      <td>Internal load balancer, callers inside the deployment's network only</td>
+      <td>Connected accounts, tool execution, toolkit listings</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Only <code>privatelink-api</code> exposes sessions and MCP. The other two are what Composio calls restricted modes, and their documentation says it plainly: in those, "Connect Link, sessions, MCP, and Proxy Execute aren't available."</p>
+
+<p>Our agent creates a session per user and talks to it over MCP. So the two restricted modes leave it with no path to Composio at all.</p>
+
+<div class="callout bad">
+  <div class="ct">The trap</div>
+  <p>A security team reads "PrivateLink" and assumes it is the careful choice. It is not. <code>privatelink</code> is the restricted one. <code>privatelink-api</code> is the one that works. One word apart, opposite outcomes for us.</p>
+</div>
+
+<p>Two more things from the same page. In the restricted modes, login callbacks arrive through an edge relay, which is a public web proxy we would have to run ourselves, so the "strict" settings actually add a public-facing component we operate. And the private network link carries traffic but does not authenticate it, so every request still needs a Composio key. The private network is not the security boundary people assume.</p>
+
+<p>So before anything else, we need to know whether <code>privatelink-api</code> is acceptable to whoever signs off on security. If they insist on one of the restricted modes, this conversation ends there.</p>
 
 <h3>2. We would have to register with about twenty companies, one by one</h3>
 <p>Today Composio handles the "sign in with Google" setup for us. Under BYOC they do not. We would have to apply to Google, Microsoft, Slack, Salesforce and the rest ourselves, one at a time, and wait for each to approve us.</p>
