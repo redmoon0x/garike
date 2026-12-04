@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="Internal assessment of Composio BYOC for OneChat: what it changes for security and privacy, what in our current setup is incompatible, and what we should adapt.">
+<title>Composio BYOC: what it means for us</title>
+<style>
+:root{
+  --bg:#ffffff; --bg-alt:#f6f7f9; --ink:#15181d; --ink-2:#4b535f; --ink-3:#79818d;
+  --rule:#e3e6eb; --rule-2:#ccd2da;
+  --accent:#1a4fd6; --accent-soft:#eef2fe;
+  --ok:#0f7b4f; --ok-soft:#e9f6ef;
+  --warn:#96590a; --warn-soft:#fdf4e6;
+  --bad:#b3261e; --bad-soft:#fdeceb;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0f1216; --bg-alt:#161a20; --ink:#e9ebef; --ink-2:#a9b1bd; --ink-3:#7e8794;
+    --rule:#252b34; --rule-2:#333b46;
+    --accent:#7ba2ff; --accent-soft:#1a2338;
+    --ok:#5ed39b; --ok-soft:#12291f;
+    --warn:#e0a44a; --warn-soft:#2a2113;
+    --bad:#f08a82; --bad-soft:#2c1615;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);
+  font-size:17px;line-height:1.7;-webkit-font-smoothing:antialiased}
+.wrap{max-width:790px;margin:0 auto;padding:0 24px}
+
+.masthead{padding:64px 0 36px;border-bottom:1px solid var(--rule);margin-bottom:44px}
+.eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);font-weight:700;margin:0 0 18px}
+h1{font-size:clamp(28px,4.4vw,42px);line-height:1.15;letter-spacing:-.02em;margin:0 0 18px;font-weight:700}
+.deck{font-size:19px;line-height:1.6;color:var(--ink-2);margin:0 0 24px}
+.meta{font-size:13px;color:var(--ink-3);border-top:1px solid var(--rule);padding-top:16px}
+
+.answer{border:1px solid var(--rule-2);border-left:4px solid var(--accent);background:var(--bg-alt);
+  padding:26px 28px;margin:0 0 48px;border-radius:3px}
+.answer .lbl{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);font-weight:700;margin-bottom:12px}
+.answer .big{font-size:22px;font-weight:650;line-height:1.4;margin:0 0 14px;letter-spacing:-.01em}
+.answer p{margin:0;color:var(--ink-2);font-size:16.5px}
+
+section{margin:0 0 58px}
+h2{font-size:25px;line-height:1.3;letter-spacing:-.015em;margin:0 0 18px;font-weight:680}
+h3{font-size:18.5px;margin:34px 0 10px;font-weight:650}
+p{margin:0 0 18px}
+ul,ol{margin:0 0 20px;padding-left:24px}
+li{margin:0 0 10px}
+li::marker{color:var(--ink-3)}
+strong{font-weight:650}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--accent) 30%,transparent)}
+a:hover{border-bottom-color:var(--accent)}
+
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--rule);border:1px solid var(--rule);margin:0 0 26px}
+.cmp > div{background:var(--bg);padding:20px 22px}
+.cmp .h{font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;color:var(--ink-3);margin-bottom:12px}
+.cmp ul{margin:0;padding-left:20px;font-size:15.5px}
+.cmp li{margin-bottom:9px}
+.cmp li:last-child{margin-bottom:0}
+
+.rows{border-top:2px solid var(--ink);margin:0 0 26px}
+.row{display:grid;grid-template-columns:1fr auto;gap:16px;padding:15px 0;border-bottom:1px solid var(--rule);align-items:baseline}
+.row .t{font-size:16px}
+.row .t small{display:block;color:var(--ink-3);font-size:14px;margin-top:3px;line-height:1.5}
+.tag{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 9px;border-radius:3px;white-space:nowrap}
+.t-yes{background:var(--ok-soft);color:var(--ok)}
+.t-part{background:var(--warn-soft);color:var(--warn)}
+.t-no{background:var(--bad-soft);color:var(--bad)}
+
+.callout{border-left:3px solid var(--accent);background:var(--accent-soft);padding:18px 22px;margin:0 0 26px;border-radius:0 3px 3px 0}
+.callout p:last-child{margin-bottom:0}
+.callout .ct{font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:var(--accent);margin-bottom:8px}
+.callout.warn{border-left-color:var(--warn);background:var(--warn-soft)}
+.callout.warn .ct{color:var(--warn)}
+.callout.bad{border-left-color:var(--bad);background:var(--bad-soft)}
+.callout.bad .ct{color:var(--bad)}
+
+.steps{counter-reset:s;list-style:none;padding:0;margin:0 0 26px}
+.steps li{counter-increment:s;position:relative;padding-left:44px;margin-bottom:22px}
+.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:28px;height:28px;
+  border-radius:50%;background:var(--accent-soft);color:var(--accent);font-size:14px;font-weight:700;
+  display:flex;align-items:center;justify-content:center}
+.steps b{display:block;margin-bottom:3px}
+
+.qs{list-style:none;padding:0;margin:0 0 26px;counter-reset:q}
+.qs li{counter-increment:q;padding:13px 0 13px 40px;border-bottom:1px solid var(--rule);position:relative}
+.qs li::before{content:"Q" counter(q);position:absolute;left:0;top:13px;font-size:12px;font-weight:700;
+  color:var(--ink-3);font-family:var(--mono)}
+.qs li:last-child{border-bottom:none}
+
+.links{list-style:none;padding:0;margin:0 0 30px;border-top:1px solid var(--rule)}
+.links li{padding:14px 0;border-bottom:1px solid var(--rule);margin:0}
+.links a{font-weight:600;border-bottom:none;display:block;margin-bottom:3px}
+.links a:hover{text-decoration:underline}
+.links .why{font-size:14.5px;color:var(--ink-2);line-height:1.55}
+.links .u{font-family:var(--mono);font-size:12px;color:var(--ink-3);word-break:break-all;margin-top:4px}
+
+footer{border-top:1px solid var(--rule);padding:26px 0 70px;font-size:13.5px;color:var(--ink-3)}
+
+@media (max-width:640px){
+  .cmp{grid-template-columns:1fr}
+  .row{grid-template-columns:1fr;gap:8px}
+  .tag{justify-self:start}
+  body{font-size:16px}
+}
+@media print{
+  body{font-size:11pt}
+  section{page-break-inside:avoid}
+  a{color:var(--ink);border:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="masthead">
+  <p class="eyebrow">Plain-language briefing</p>
+  <h1>Composio BYOC: what it means for us</h1>
+  <p class="deck">Composio now offers to run their product inside our own AWS account. Here is what that buys us, what it does not, and what in our current setup would need to change.</p>
+  <div class="meta">4 December 2026. Based on Composio's published documentation, read directly from their site.</div>
+</div>
+
+<div class="answer">
+  <div class="lbl">The short answer</div>
+  <p class="big">Yes, but only if our concern is "Composio can read our users' passwords." If our concern is "our data must never leave our building," this does not solve that.</p>
+  <p>And before we sign, we should ask them to quote the cheaper option first. It may give us the same protection for a fraction of the work.</p>
+</div>
+
+<section>
+<h2>First, what is this thing?</h2>
+
+<p>Right now, when one of our users connects their Gmail or Google Calendar, the permission slip that lets our app read their email gets stored on Composio's computers. Not ours.</p>
+
+<p>That means if someone at Composio wanted to, they could technically use that permission slip to read our customer's email. They say they do not, and they have security certifications to back it up. But the slip is physically in their building, not ours.</p>
+
+<p>BYOC changes that. Composio installs their software inside our own AWS account. The permission slips now sit in our building, locked with our key. Composio still runs and updates the software, so we are not hiring a team to babysit it, but they cannot open the lock without our permission.</p>
+
+<div class="callout">
+  <div class="ct">The one-sentence version</div>
+  <p>Today Composio holds our customers' keys. With BYOC, we hold them, and Composio has to ask us for access.</p>
+</div>
+</section>
+
+<section>
+<h2>What we actually gain</h2>
+
+<div class="rows">
+  <div class="row">
+    <div class="t">Our customers' passwords stop being on someone else's computers
+      <small>This is the big one. It is the difference between "we trust our vendor" and "our vendor cannot do it even if they wanted to."</small></div>
+    <span class="tag t-yes">Real gain</span>
+  </div>
+  <div class="row">
+    <div class="t">We choose which country the data sits in
+      <small>Today everything is in America. With BYOC we can put it in India or Europe.</small></div>
+    <span class="tag t-yes">Real gain</span>
+  </div>
+  <div class="row">
+    <div class="t">We decide how long records are kept
+      <small>Today Composio keeps a record of every action for a year. With BYOC that becomes our call.</small></div>
+    <span class="tag t-yes">Real gain</span>
+  </div>
+  <div class="row">
+    <div class="t">Nothing gets updated without our sign-off
+      <small>Every new version waits for someone on our team to approve it. If we say no, nothing changes.</small></div>
+    <span class="tag t-yes">Real gain</span>
+  </div>
+  <div class="row">
+    <div class="t">Composio staff cannot get in without asking
+      <small>No permanent back door. Every time they need to look at something, we approve it, and it is recorded.</small></div>
+    <span class="tag t-yes">Real gain</span>
+  </div>
+</div>
+</section>
+
+<section>
+<h2>What we do not gain, and this is the part people get wrong</h2>
+
+<p>Composio says it themselves, twice, in their own documentation: this is not a sealed system. Data still leaves our building. Here is what still goes out:</p>
+
+<ul>
+  <li><strong>The actual work still goes to Gmail, Google, Outlook, Salesforce.</strong> When our agent reads an email, that email comes back through our system. That is unavoidable, because it is the whole point.</li>
+  <li><strong>Composio still gets told what version we are running.</strong> We can turn that off, but the software still has to download updates from them.</li>
+  <li><strong>Calendar and email alerts still pass through a third service.</strong> The contents are scrambled, but that service can still see that a calendar event fired for a given user at a given time.</li>
+</ul>
+
+<div class="callout bad">
+  <div class="ct">Say this out loud before anyone signs</div>
+  <p>If someone in the room hears "our own cloud" and thinks "nothing leaves our network," they are wrong, and we should correct them now rather than after the contract. The correct sentence is: our customers' keys and our records move into our building. The actual work still travels out to Gmail and back.</p>
+</div>
+</section>
+
+<section>
+<h2>What in our current setup would have to change</h2>
+
+<p>This is the part that matters most for us. Our product is built on a specific way of using Composio, and several of those choices do not survive the move as they stand.</p>
+
+<h3>1. The strictest security setting breaks our product</h3>
+<p>Composio offers three ways to connect our app to their deployment. The loosest one works fine. The two stricter ones, which are the ones a security team would naturally ask for, turn off the two features our whole agent runs on.</p>
+<p>Their documentation says it plainly: in those modes, sessions and the MCP connection are not available. Our agent creates a session per user and talks to it over MCP. If security insists on the strictest network setting, our agent has no path to Composio at all.</p>
+<p>So before anything else, we need to know whether the loosest setting is acceptable to whoever signs off on security. If it is not, this conversation ends there.</p>
+
+<h3>2. We would have to register with about twenty companies, one by one</h3>
+<p>Today Composio handles the "sign in with Google" setup for us. Under BYOC they do not. We would have to apply to Google, Microsoft, Slack, Salesforce and the rest ourselves, one at a time, and wait for each to approve us.</p>
+<p>Our toolkit list is not small. Gmail, Google Calendar, Google Drive, Google Docs, Google Sheets, Outlook, OneDrive, Slack, Notion, Linear, GitHub, Salesforce, HubSpot, Jira, Asana, Trello, ClickUp, Pipedrive, Discord, Telegram, plus a search provider. That is roughly twenty separate applications and twenty separate approval processes.</p>
+<p>Google's approval for reading email can take weeks. This is not hard work, but it is slow, and it has to start early.</p>
+
+<h3>3. Nobody knows whether our agent's workspace survives</h3>
+<p>Our agent does its work in a scratch space that Composio provides. Their BYOC page lists "Workbench" as not included. Their other page describes that same scratch space as a standard part of every session.</p>
+<p>Those two statements contradict each other. This is the single most important question to ask them, because if the scratch space does not come with BYOC, our agent has nowhere to work.</p>
+
+<h3>4. Our web search would probably stop working</h3>
+<p>We use Composio's hosted search product for web lookups. It is a service Composio runs on their own infrastructure and bills per call. Nothing in their BYOC documentation says it comes along.</p>
+<p>The fix is not hard, because we would just use our own search provider account instead. But it is a change, and it has a cost attached.</p>
+
+<h3>5. Every place we talk to Composio directly would need repointing</h3>
+<p>We do not only use their software library. In several places our code calls their service directly over the network, and those addresses are written into the code rather than kept in one place.</p>
+<p>Under BYOC, the address changes to our own deployment. Every one of those call sites has to be found and changed. It is mechanical work, but it touches a lot of files, and missing one means a feature silently fails in production.</p>
+
+<h3>6. Our current hosting is much simpler than what BYOC expects</h3>
+<p>BYOC expects a dedicated AWS account with its own private network, certificates, DNS records, and a named person who approves releases. We currently run on a single server with a deployment script.</p>
+<p>The gap between those two is not a migration. It is standing up a second, more formal environment. That is the real cost, and it is larger than any of the code changes above.</p>
+</section>
+
+<section>
+<h2>What we could adapt, and what we should fix anyway</h2>
+
+<p>Some of the work is worth doing whether or not we ever move. These are not BYOC prerequisites so much as things that are currently loose.</p>
+
+<ul>
+  <li><strong>Keep the Composio address in one place.</strong> Right now it is scattered. Putting it in a single setting makes a future move a one-line change instead of a hunt through the codebase.</li>
+  <li><strong>Check the signature on incoming calendar alerts.</strong> We already have the secret for this in our environment, but the code does not use it. Anyone who knows the endpoint could currently post a fake calendar event.</li>
+  <li><strong>Filter connected accounts by user.</strong> One of our endpoints returns every connection in the project rather than just the caller's. That is a cross-customer leak waiting to happen, and BYOC does not fix it.</li>
+  <li><strong>Take the user identity from the login session, not the request.</strong> Several endpoints accept the user identifier as a field in the request body. Composio's own documentation warns against exactly this.</li>
+  <li><strong>Stop writing login codes into the logs.</strong> Our OAuth callback currently logs the full set of parameters, including the one-time code.</li>
+  <li><strong>Pin the tool versions.</strong> We currently tell Composio to skip its version check in nineteen places. That means a tool can change behaviour under us without warning.</li>
+</ul>
+
+<p>None of these are large. Together they are a few days of work, and they make us safer today rather than after a migration.</p>
+</section>
+
+<section>
+<h2>There is a cheaper option nobody mentioned</h2>
+
+<p>Composio offers a third choice, sitting between "do nothing" and "move everything." They keep running their software in their own building, but the key that unlocks our customers' passwords lives in our key vault. They physically cannot open it.</p>
+
+<div class="cmp">
+  <div>
+    <div class="h">The cheaper option</div>
+    <ul>
+      <li>Vendor cannot read our customers' keys</li>
+      <li>Nothing to install or operate</li>
+      <li>We keep the dashboard</li>
+      <li>Weeks, not months</li>
+      <li>Data still stored at Composio</li>
+    </ul>
+  </div>
+  <div>
+    <div class="h">Full BYOC</div>
+    <ul>
+      <li>Vendor cannot read our customers' keys</li>
+      <li>We own the whole setup</li>
+      <li>No admin screens, everything done by code</li>
+      <li>Months of work</li>
+      <li>Data stored in our account</li>
+    </ul>
+  </div>
+</div>
+
+<p>If the only thing we need is "Composio cannot read our customers' passwords," the cheaper option gives us exactly that. We would only need full BYOC if we also need the data stored in our own account, in our own country, under our own retention rules.</p>
+
+<div class="callout warn">
+  <div class="ct">My honest read</div>
+  <p>Most teams asking this question want the first thing, not the second. We should ask for both quotes in the same email and compare. The price difference is likely to be large.</p>
+</div>
+</section>
+
+<section>
+<h2>Which cloud?</h2>
+
+<p>AWS. Not because it is better, but because it is the only one they have actually documented.</p>
+
+<p>Their page says BYOC runs on AWS, Google Cloud, or Azure. Then the very next page says the architecture is written for AWS and to contact sales for the others. There is no Google Cloud design, no Azure design, nothing to review and nothing to check.</p>
+
+<p>We are also already on AWS. Moving to Google Cloud would mean learning a second cloud for no benefit.</p>
+</section>
+
+<section>
+<h2>What we should do</h2>
+
+<ol class="steps">
+  <li><b>Write down the real requirement in one sentence.</b>
+    "Composio must not be able to read our customers' keys" and "no data may leave our network" are different requirements with different answers. Everything else depends on which one is true.</li>
+  <li><b>Ask for two quotes.</b>
+    The cheaper key-vault option and full BYOC, side by side, in the same email.</li>
+  <li><b>Ask whether the strict security setting is acceptable.</b>
+    If security insists on the strictest network setting, our agent does not run. We should find that out before we negotiate price.</li>
+  <li><b>Get three answers in writing.</b>
+    Does our agent's scratch space come with BYOC? Does the web search tool work? Is a BYOC setup covered by their security audit?</li>
+  <li><b>Close the loose ends regardless.</b>
+    The six items above are worth a few days now, whatever we decide about BYOC.</li>
+  <li><b>If we go ahead, start the Google application first.</b>
+    It is the longest wait, and everything else can happen in parallel.</li>
+</ol>
+</section>
+
+<section>
+<h2>Questions to send them</h2>
+
+<ol class="qs">
+  <li>Does our agent's scratch space come with BYOC? Your pages contradict each other on this.</li>
+  <li>Does the web search tool work in BYOC, or do we need our own account with the search provider?</li>
+  <li>Is a BYOC setup covered by your security audit report, or is it outside the audit?</li>
+  <li>What does it cost? Flat fee, per user, per action, or a mix, and what is the minimum commitment?</li>
+  <li>What is the uptime guarantee, and how does it compare to your normal cloud offering?</li>
+  <li>How often do you release updates, and can we postpone one indefinitely?</li>
+  <li>What happens if an update fails halfway through?</li>
+  <li>Can we run without the third-party scheduling service, and what stops working if we do?</li>
+  <li>Is there a Google Cloud design document you can share under NDA?</li>
+  <li>Can we get the key-vault option quoted alongside BYOC?</li>
+</ol>
+</section>
+
+<section>
+<h2>Where to read it ourselves</h2>
+
+<p>Everything above came from these pages, read on 4 December 2026. If anyone wants to check my reading, these are the links.</p>
+
+<h3>Start here</h3>
+<ul class="links">
+  <li>
+    <a href="https://composio.dev/blog/introducing-composio-byoc">The announcement post</a>
+    <div class="why">The blog that started this. Short and readable, and the source of the "not air-gapped" line.</div>
+    <div class="u">composio.dev/blog/introducing-composio-byoc</div>
+  </li>
+  <li>
+    <a href="https://composio.dev/byoc">The BYOC product page</a>
+    <div class="why">Has the FAQ at the bottom. This is where "AWS, Google Cloud, or Azure" and "you create your own OAuth apps" are stated.</div>
+    <div class="u">composio.dev/byoc</div>
+  </li>
+</ul>
+
+<h3>The details</h3>
+<ul class="links">
+  <li>
+    <a href="https://docs.composio.dev/docs/deployment/byoc">BYOC overview</a>
+    <div class="why">Who does what, how releases work, what support access looks like, where the keys live.</div>
+    <div class="u">docs.composio.dev/docs/deployment/byoc</div>
+  </li>
+  <li>
+    <a href="https://docs.composio.dev/docs/deployment/byoc-architecture">The AWS architecture</a>
+    <div class="why">The three connection modes, and the line saying Google Cloud and Azure need a sales call.</div>
+    <div class="u">docs.composio.dev/docs/deployment/byoc-architecture</div>
+  </li>
+  <li>
+    <a href="https://docs.composio.dev/docs/deployment">All deployment options side by side</a>
+    <div class="why">The comparison table that includes the cheaper key-vault option.</div>
+    <div class="u">docs.composio.dev/docs/deployment</div>
+  </li>
+  <li>
+    <a href="https://docs.composio.dev/docs/security/token-custody">Who holds the keys today</a>
+    <div class="why">The clearest page on the whole question. Contains the sentence "Composio has custody of those credentials."</div>
+    <div class="u">docs.composio.dev/docs/security/token-custody</div>
+  </li>
+  <li>
+    <a href="https://docs.composio.dev/docs/security/data-retention">How long they keep records</a>
+    <div class="why">The one-year retention rule, and what the zero-retention setting does and does not cover.</div>
+    <div class="u">docs.composio.dev/docs/security/data-retention</div>
+  </li>
+  <li>
+    <a href="https://docs.composio.dev/docs/sessions/sandbox-settings">The scratch space question</a>
+    <div class="why">Describes the sandbox as part of every session, which is what contradicts the BYOC page.</div>
+    <div class="u">docs.composio.dev/docs/sessions/sandbox-settings</div>
+  </li>
+  <li>
+    <a href="https://docs.composio.dev/docs/setting-up-triggers/subscribing-to-events">How calendar alerts are signed</a>
+    <div class="why">Explains the signature check we are currently not doing.</div>
+    <div class="u">docs.composio.dev/docs/setting-up-triggers/subscribing-to-events</div>
+  </li>
+</ul>
+
+<h3>Their security claims</h3>
+<ul class="links">
+  <li>
+    <a href="https://trust.composio.dev/">Composio Trust Center</a>
+    <div class="why">Their public security page. Certifications, audit reports, and the list of other companies they rely on.</div>
+    <div class="u">trust.composio.dev</div>
+  </li>
+  <li>
+    <a href="https://trust.composio.dev/subprocessors">Who else touches the data</a>
+    <div class="why">Nine companies listed. Worth reading before any security review.</div>
+    <div class="u">trust.composio.dev/subprocessors</div>
+  </li>
+  <li>
+    <a href="https://composio.dev/legal/dpa">Their data processing agreement</a>
+    <div class="why">The contract that governs how they handle personal data. Lists what they collect and what they do with it.</div>
+    <div class="u">composio.dev/legal/dpa</div>
+  </li>
+  <li>
+    <a href="https://composio.dev/enterprise">The Enterprise page</a>
+    <div class="why">Where BYOC sits commercially. Also states zero-retention is on by default at this tier.</div>
+    <div class="u">composio.dev/enterprise</div>
+  </li>
+</ul>
+
+<h3>To ask them directly</h3>
+<ul class="links">
+  <li>
+    <a href="https://composio.dev/contact">Contact Composio</a>
+    <div class="why">Where the architecture review starts. Ask for both quotes in the first message.</div>
+    <div class="u">composio.dev/contact</div>
+  </li>
+</ul>
+</section>
+
+<section>
+<h2>What I could not check</h2>
+
+<p>The price, the uptime guarantee, and whether our agent's scratch space is included. Those need a conversation with their sales team.</p>
+
+<p>Their detailed security audit report is behind a confidentiality agreement, so I read only the public summary of what it covers, not the report itself.</p>
+
+<p>I also did not test any of this against a live BYOC deployment, because we do not have one. Everything about how our code would behave under BYOC is read from their documentation and from our source, not observed.</p>
+</section>
+
+<footer>
+  Prepared 4 December 2026. Read-only review. No systems were changed.
+</footer>
+
+</div>
+</body>
+</html>
